@@ -1,0 +1,1912 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 2-DOF Quadruped Leg Kinematics & Gait Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 4px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 6px rgba(56, 189, 248, 0.6);
+      transition: transform 0.1s ease, background-color 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+
+    .panel-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
+    }
+
+    .kbd-badge {
+      background: #1e293b;
+      border: 1px solid #475569;
+      box-shadow: 0 2px 0 #0f172a;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500 selection:text-white">
+
+  <!-- TOP HEADER BAR -->
+  <header class="border-b border-slate-800 bg-slate-950/90 sticky top-0 z-30 backdrop-blur-md px-4 py-2.5">
+    <div class="max-w-[1800px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-500/40 flex items-center justify-center text-sky-400 shadow-inner">
+          <i class="fa-solid fa-robot text-lg"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base md:text-lg tracking-tight text-white">ESP32 2-DOF Quadruped Leg Simulator</h1>
+            <span class="text-[11px] mono uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">50Hz Loop (DT=20ms)</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">
+            Exact C++ Hardware-in-the-Loop Model: Forward/Inverse Kinematics, Damped Least Squares Jacobian &amp; Hobby Servo PWM
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Controls Bar (Matches Serial Commands) -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Gait Toggle ('g') -->
+        <button id="btnToggleGait" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-medium text-xs transition-all border bg-emerald-600/20 border-emerald-500/50 text-emerald-300 hover:bg-emerald-600/30 active:scale-95">
+          <i id="iconGait" class="fa-solid fa-play"></i>
+          <span id="txtGait">Gait: OFF (Stand)</span>
+          <span class="kbd-badge">g</span>
+        </button>
+
+        <!-- Control Mode Toggle ('m') -->
+        <button id="btnToggleMode" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-medium text-xs transition-all border bg-sky-600/20 border-sky-500/50 text-sky-300 hover:bg-sky-600/30 active:scale-95">
+          <i class="fa-solid fa-microchip"></i>
+          <span id="txtMode">Mode: IK Position</span>
+          <span class="kbd-badge">m</span>
+        </button>
+
+        <!-- Speed +/- ('+' / '-') -->
+        <div class="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-0.5">
+          <button id="btnSlower" title="Slow down gait (- key)" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300 text-xs flex items-center gap-1 active:scale-95">
+            <i class="fa-solid fa-minus text-[10px]"></i>
+            <span class="kbd-badge">-</span>
+          </button>
+          <div class="px-2.5 text-xs mono text-slate-200 border-x border-slate-800">
+            T=<span id="hdrPeriod">1.20</span>s
+          </div>
+          <button id="btnFaster" title="Speed up gait (+ key)" class="px-2.5 py-1 rounded hover:bg-slate-800 text-slate-300 text-xs flex items-center gap-1 active:scale-95">
+            <i class="fa-solid fa-plus text-[10px]"></i>
+            <span class="kbd-badge">+</span>
+          </button>
+        </div>
+
+        <!-- Elbow Configuration -->
+        <button id="btnToggleElbow" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-xs transition-all border bg-purple-600/20 border-purple-500/40 text-purple-300 hover:bg-purple-600/30 active:scale-95">
+          <i class="fa-solid fa-code-branch"></i>
+          <span id="txtElbow">ELBOW: +1 (Back)</span>
+        </button>
+
+        <!-- Stand Pose Button -->
+        <button id="btnGoStand" class="px-3 py-1.5 rounded-lg font-medium text-xs border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700 active:scale-95 transition">
+          <i class="fa-solid fa-arrows-to-dot mr-1 text-sky-400"></i>Stand Pose
+        </button>
+
+        <!-- Reset All Defaults -->
+        <button id="btnResetDefaults" class="px-3 py-1.5 rounded-lg font-medium text-xs border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 active:scale-95 transition">
+          <i class="fa-solid fa-rotate-left mr-1"></i>Reset C++ Defaults
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE GRID -->
+  <main class="flex-1 max-w-[1800px] w-full mx-auto p-3 md:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- LEFT COLUMN: 2D KINEMATICS CANVAS & SERIAL TERMINAL (7 cols on lg) -->
+    <div class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- 2D Interactive Canvas Card -->
+      <div class="panel-card rounded-xl flex flex-col overflow-hidden relative">
+        <!-- Canvas Top Overlay Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 text-xs">
+          <div class="flex items-center gap-3">
+            <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+              <i class="fa-solid fa-compass-drafting text-sky-400"></i>
+              Sagittal Plane View (x forward, z up)
+            </span>
+            <span id="reachWarningBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 mono text-[11px] animate-pulse">
+              <i class="fa-solid fa-triangle-exclamation"></i> Out of Reach (IK Clamped)
+            </span>
+            <span id="limitWarningBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/50 text-rose-300 mono text-[11px]">
+              <i class="fa-solid fa-ban"></i> Joint Limit Clamped
+            </span>
+          </div>
+
+          <!-- Layer toggles -->
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input type="checkbox" id="chkWorkspace" checked class="accent-sky-400 rounded" />
+              Workspace
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input type="checkbox" id="chkAngles" checked class="accent-sky-400 rounded" />
+              Angle Arcs (&theta;<sub>1</sub>, &theta;<sub>2</sub>)
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input type="checkbox" id="chkTrail" checked class="accent-sky-400 rounded" />
+              Foot Trail
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer select-none">
+              <input type="checkbox" id="chkJacobianVec" checked class="accent-sky-400 rounded" />
+              Velocity Vectors
+            </label>
+          </div>
+        </div>
+
+        <!-- Canvas Container -->
+        <div class="relative w-full h-[460px] sm:h-[520px] bg-[#070b12]">
+          <canvas id="simCanvas" class="w-full h-full block cursor-crosshair touch-none"></canvas>
+
+          <!-- Floating Coordinate Readout Overlay (Top-Left) -->
+          <div class="absolute top-3 left-3 bg-slate-950/85 border border-slate-800/90 rounded-lg p-2.5 text-[11px] mono space-y-1 pointer-events-none shadow-lg backdrop-blur-sm">
+            <div class="text-slate-400 font-semibold border-b border-slate-800 pb-1 mb-1 flex items-center justify-between gap-4">
+              <span>CARTESIAN STATE</span>
+              <span id="phaseBadge" class="text-sky-400">STAND</span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-0.5">
+              <span class="text-slate-400">pDes (x, z):</span>
+              <span id="hudPDes" class="text-amber-400 text-right">(+0.000, -0.150) m</span>
+              <span class="text-slate-400">pAct (x, z):</span>
+              <span id="hudPAct" class="text-sky-400 text-right">(+0.000, -0.150) m</span>
+              <span class="text-slate-400">Pos Error:</span>
+              <span id="hudPErr" class="text-emerald-400 text-right">0.00 mm</span>
+              <span class="text-slate-400">vDes (vx, vz):</span>
+              <span id="hudVDes" class="text-purple-300 text-right">(+0.000, +0.000) m/s</span>
+              <span class="text-slate-400">Manipulability:</span>
+              <span id="hudDetJ" class="text-slate-200 text-right">|det(J)| = 0.0100</span>
+            </div>
+          </div>
+
+          <!-- Interactive Instructions Pill (Bottom-Left) -->
+          <div class="absolute bottom-3 left-3 right-3 sm:right-auto bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs text-slate-300 flex items-center gap-2 pointer-events-none shadow">
+            <i class="fa-solid fa-hand-pointer text-sky-400 animate-bounce"></i>
+            <span id="canvasHintText"><strong>Interactive Tip:</strong> Click or drag anywhere on the canvas to move the target foot position manually!</span>
+          </div>
+
+          <!-- Legend Overlay (Top-Right) -->
+          <div class="hidden sm:flex flex-col gap-1 absolute top-3 right-3 bg-slate-950/85 border border-slate-800/90 rounded-lg p-2.5 text-[11px] pointer-events-none">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span>
+              <span class="text-slate-300">Gait Trajectory (Cycloid + Stance)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full border-2 border-amber-400 inline-block"></span>
+              <span class="text-slate-300">Desired Target <code class="mono text-amber-300">pDes</code></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+              <span class="text-slate-300">Actual Foot <code class="mono text-sky-300">pAct = fk(th1,th2)</code></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-2 bg-sky-500/15 border border-sky-400/40 inline-block"></span>
+              <span class="text-slate-300">Valid Joint-Limit Workspace</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gait Cycle Phase Scrubber Bar -->
+        <div class="px-4 py-2.5 bg-slate-900/95 border-t border-slate-800 flex flex-col sm:flex-row items-center gap-3">
+          <div class="flex items-center gap-2 text-xs mono shrink-0">
+            <span class="text-slate-400">PHASE:</span>
+            <span id="lblPhaseVal" class="text-sky-400 font-bold w-12">0.00</span>
+            <span id="lblPhaseState" class="px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40">STANCE (0..DUTY)</span>
+          </div>
+          <div class="flex-1 w-full flex items-center gap-2">
+            <input type="range" id="sliderPhase" min="0" max="0.999" step="0.005" value="0" class="w-full" title="Scrub gait phase manually when gait is paused" />
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-[11px] text-slate-400">Sim Speed:</span>
+            <select id="selSimRate" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded px-2 py-1 mono outline-none">
+              <option value="0.25">0.25x (Slow-Mo)</option>
+              <option value="0.5">0.50x</option>
+              <option value="1" selected>1.00x (Real-Time)</option>
+              <option value="2">2.00x</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- ESP32 HARDWARE SERIAL MONITOR (115200 BAUD) -->
+      <div class="panel-card rounded-xl p-3.5 flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200 mono">
+              ESP32 Hardware Serial Monitor (115200 baud)
+            </h2>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="text-slate-400 hidden sm:inline">Send command:</span>
+            <button data-serial="g" class="serial-btn px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 rounded mono text-xs">'g' (walk)</button>
+            <button data-serial="m" class="serial-btn px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 rounded mono text-xs">'m' (mode)</button>
+            <button data-serial="+" class="serial-btn px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 rounded mono text-xs">'+' (faster)</button>
+            <button data-serial="-" class="serial-btn px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 rounded mono text-xs">'-' (slower)</button>
+            <button id="btnClearSerial" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800 rounded text-xs" title="Clear log">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Serial Output Log -->
+        <div id="serialLog" class="bg-slate-950 border border-slate-800/90 rounded-lg p-2.5 h-32 overflow-y-auto mono text-xs space-y-1 text-emerald-400">
+        </div>
+
+        <!-- Serial Input Box -->
+        <form id="serialForm" class="flex gap-2">
+          <input
+            type="text"
+            id="serialInput"
+            placeholder="Type serial command (g, m, +, -) and press Enter..."
+            class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+          />
+          <button type="submit" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-semibold rounded-lg text-xs transition">
+            Send
+          </button>
+        </form>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: SERVO TELEMETRY, REAL-TIME PLOTS & CONFIG SLIDERS (5 cols on lg) -->
+    <div class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- HOBBY SERVO PWM & GAUGES PANEL -->
+      <div class="panel-card rounded-xl p-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-gauge-high text-sky-400"></i>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">
+              ESP32Servo Hardware PWM Output (50Hz)
+            </h2>
+          </div>
+          <span class="text-[11px] mono text-slate-400">US_MIN=500&mu;s | US_MAX=2400&mu;s</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- HIP SERVO CARD (PIN 18) -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <span class="text-xs font-bold text-sky-400">HIP SERVO</span>
+                <span class="ml-1.5 text-[10px] mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">GPIO 18</span>
+              </div>
+              <span id="hipLimitTag" class="text-[10px] mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">OK</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 my-1 text-xs mono">
+              <div class="bg-slate-950/70 p-2 rounded border border-slate-800/80">
+                <div class="text-[10px] text-slate-400">Model &theta;<sub>1</sub></div>
+                <div id="valTh1Deg" class="text-sm font-bold text-white">+0.0&deg;</div>
+                <div id="valTh1Rad" class="text-[10px] text-slate-500">0.000 rad</div>
+              </div>
+              <div class="bg-slate-950/70 p-2 rounded border border-slate-800/80">
+                <div class="text-[10px] text-slate-400">Servo Angle</div>
+                <div id="valHipServoDeg" class="text-sm font-bold text-sky-300">90.0&deg;</div>
+                <div id="valHipVel" class="text-[10px] text-slate-400">&omega;<sub>1</sub>: 0 &deg;/s</div>
+              </div>
+            </div>
+
+            <!-- PWM Pulse Width Bar -->
+            <div class="mt-2">
+              <div class="flex justify-between text-[11px] mono mb-1">
+                <span class="text-slate-400">PWM Pulse:</span>
+                <span id="valHipUs" class="text-amber-400 font-semibold">1450 &mu;s</span>
+              </div>
+              <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div id="barHipUs" class="h-full bg-gradient-to-r from-sky-500 to-amber-400 transition-all duration-75" style="width: 50%"></div>
+              </div>
+              <div class="flex justify-between text-[9px] mono text-slate-500 mt-0.5">
+                <span>500&mu;s (0&deg;)</span>
+                <span>1450&mu;s (90&deg;)</span>
+                <span>2400&mu;s (180&deg;)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- KNEE SERVO CARD (PIN 19) -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <span class="text-xs font-bold text-purple-400">KNEE SERVO</span>
+                <span class="ml-1.5 text-[10px] mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">GPIO 19</span>
+              </div>
+              <span id="kneeLimitTag" class="text-[10px] mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">OK</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 my-1 text-xs mono">
+              <div class="bg-slate-950/70 p-2 rounded border border-slate-800/80">
+                <div class="text-[10px] text-slate-400">Model &theta;<sub>2</sub></div>
+                <div id="valTh2Deg" class="text-sm font-bold text-white">+0.0&deg;</div>
+                <div id="valTh2Rad" class="text-[10px] text-slate-500">0.000 rad</div>
+              </div>
+              <div class="bg-slate-950/70 p-2 rounded border border-slate-800/80">
+                <div class="text-[10px] text-slate-400">Servo Angle</div>
+                <div id="valKneeServoDeg" class="text-sm font-bold text-purple-300">90.0&deg;</div>
+                <div id="valKneeVel" class="text-[10px] text-slate-400">&omega;<sub>2</sub>: 0 &deg;/s</div>
+              </div>
+            </div>
+
+            <!-- PWM Pulse Width Bar -->
+            <div class="mt-2">
+              <div class="flex justify-between text-[11px] mono mb-1">
+                <span class="text-slate-400">PWM Pulse:</span>
+                <span id="valKneeUs" class="text-amber-400 font-semibold">1450 &mu;s</span>
+              </div>
+              <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                <div id="barKneeUs" class="h-full bg-gradient-to-r from-purple-500 to-amber-400 transition-all duration-75" style="width: 50%"></div>
+              </div>
+              <div class="flex justify-between text-[9px] mono text-slate-500 mt-0.5">
+                <span>500&mu;s (0&deg;)</span>
+                <span>1450&mu;s (90&deg;)</span>
+                <span>2400&mu;s (180&deg;)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- REAL-TIME TELEMETRY OSCILLOSCOPE -->
+      <div class="panel-card rounded-xl p-4 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-wave-square text-emerald-400"></i>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-200">
+              Real-Time Telemetry Oscilloscope
+            </h2>
+          </div>
+          <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-slate-800 text-[11px]">
+            <button data-plot="xz" class="plot-tab-btn px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium">Foot X/Z vs Des</button>
+            <button data-plot="angles" class="plot-tab-btn px-2 py-0.5 rounded text-slate-400 hover:text-slate-200">Joint Angles (&theta;<sub>1</sub>, &theta;<sub>2</sub>)</button>
+            <button data-plot="error" class="plot-tab-btn px-2 py-0.5 rounded text-slate-400 hover:text-slate-200">Tracking Error</button>
+          </div>
+        </div>
+
+        <div class="relative w-full h-36 bg-slate-950 border border-slate-800/90 rounded-lg overflow-hidden">
+          <canvas id="plotCanvas" class="w-full h-full block"></canvas>
+          <div id="plotLegend" class="absolute top-1.5 right-2 flex items-center gap-3 text-[10px] mono bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800">
+            <span class="text-amber-400">-- pDes.x/z</span>
+            <span class="text-sky-400">&mdash; pAct.x</span>
+            <span class="text-emerald-400">&mdash; pAct.z</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PARAMETER CONFIGURATION TABS (GAIT / KINEMATICS / SERVO & GAINS) -->
+      <div class="panel-card rounded-xl p-4 flex-1 flex flex-col">
+        <!-- Tab Headers -->
+        <div class="flex border-b border-slate-800 pb-2 mb-3 gap-1.5 overflow-x-auto">
+          <button data-tab="tabGait" class="cfg-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0">
+            <i class="fa-solid fa-shoe-prints mr-1"></i>Gait Trajectory
+          </button>
+          <button data-tab="tabKinematics" class="cfg-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent shrink-0">
+            <i class="fa-solid fa-ruler-combined mr-1"></i>Links &amp; Limits
+          </button>
+          <button data-tab="tabControl" class="cfg-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent shrink-0">
+            <i class="fa-solid fa-sliders mr-1"></i>Jacobian &amp; Servos
+          </button>
+        </div>
+
+        <!-- TAB 1: GAIT PARAMETERS -->
+        <div id="tabGait" class="cfg-tab-content space-y-3 text-xs">
+          <!-- gaitPeriod -->
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300 font-medium">Gait Period (<code class="mono text-sky-400">gaitPeriod</code>)</span>
+              <span id="lblGaitPeriod" class="mono text-sky-300">1.20 s</span>
+            </div>
+            <input type="range" id="inpGaitPeriod" min="0.4" max="3.0" step="0.05" value="1.2" />
+          </div>
+
+          <!-- DUTY -->
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300 font-medium">Stance Duty Factor (<code class="mono text-sky-400">DUTY</code>)</span>
+              <span id="lblDuty" class="mono text-sky-300">0.50 (50%)</span>
+            </div>
+            <input type="range" id="inpDuty" min="0.2" max="0.8" step="0.05" value="0.5" />
+          </div>
+
+          <!-- STRIDE -->
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300 font-medium">Stride Length (<code class="mono text-sky-400">STRIDE</code>)</span>
+              <span id="lblStride" class="mono text-sky-300">0.060 m (6.0 cm)</span>
+            </div>
+            <input type="range" id="inpStride" min="0.01" max="0.16" step="0.005" value="0.06" />
+          </div>
+
+          <!-- STEP_H -->
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300 font-medium">Swing Step Clearance (<code class="mono text-sky-400">STEP_H</code>)</span>
+              <span id="lblStepH" class="mono text-sky-300">0.030 m (3.0 cm)</span>
+            </div>
+            <input type="range" id="inpStepH" min="0.005" max="0.10" step="0.005" value="0.03" />
+          </div>
+
+          <!-- X0 & Z_GROUND -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300 font-medium">Neutral Foot X (<code class="mono text-sky-400">X0</code>)</span>
+                <span id="lblX0" class="mono text-sky-300">0.000 m</span>
+              </div>
+              <input type="range" id="inpX0" min="-0.08" max="0.08" step="0.005" value="0.00" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300 font-medium">Ground Height (<code class="mono text-sky-400">Z_GROUND</code>)</span>
+                <span id="lblZGround" class="mono text-sky-300">-0.150 m</span>
+              </div>
+              <input type="range" id="inpZGround" min="-0.22" max="-0.06" step="0.005" value="-0.15" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: KINEMATICS & JOINT LIMITS -->
+        <div id="tabKinematics" class="cfg-tab-content hidden space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300 font-medium">Thigh (<code class="mono text-sky-400">L1</code>)</span>
+                <span id="lblL1" class="mono text-sky-300">0.100 m</span>
+              </div>
+              <input type="range" id="inpL1" min="0.05" max="0.15" step="0.005" value="0.10" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300 font-medium">Shank (<code class="mono text-purple-400">L2</code>)</span>
+                <span id="lblL2" class="mono text-purple-300">0.100 m</span>
+              </div>
+              <input type="range" id="inpL2" min="0.05" max="0.15" step="0.005" value="0.10" />
+            </div>
+          </div>
+
+          <!-- Hip Joint Limits T1_MIN / T1_MAX -->
+          <div class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-800/80">
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300">Hip Min (<code class="mono text-sky-400">T1_MIN</code>)</span>
+                <span id="lblT1Min" class="mono text-sky-300">-60&deg;</span>
+              </div>
+              <input type="range" id="inpT1Min" min="-120" max="0" step="5" value="-60" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300">Hip Max (<code class="mono text-sky-400">T1_MAX</code>)</span>
+                <span id="lblT1Max" class="mono text-sky-300">+60&deg;</span>
+              </div>
+              <input type="range" id="inpT1Max" min="0" max="120" step="5" value="60" />
+            </div>
+          </div>
+
+          <!-- Knee Joint Limits T2_MIN / T2_MAX -->
+          <div class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-800/80">
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300">Knee Min (<code class="mono text-purple-400">T2_MIN</code>)</span>
+                <span id="lblT2Min" class="mono text-purple-300">10&deg;</span>
+              </div>
+              <input type="range" id="inpT2Min" min="-170" max="170" step="5" value="10" />
+            </div>
+            <div>
+              <div class="flex justify-between mb-1">
+                <span class="text-slate-300">Knee Max (<code class="mono text-purple-400">T2_MAX</code>)</span>
+                <span id="lblT2Max" class="mono text-purple-300">150&deg;</span>
+              </div>
+              <input type="range" id="inpT2Max" min="-170" max="170" step="5" value="150" />
+            </div>
+          </div>
+
+          <!-- Direct Forward Kinematics Joint Sliders (when Gait OFF) -->
+          <div class="pt-2 border-t border-slate-800/80 bg-slate-900/60 p-2.5 rounded-lg">
+            <div class="text-[11px] text-slate-400 mb-2 flex items-center justify-between">
+              <span><strong>Direct Joint Pose Test (FK):</strong> Drag to inspect angles when Gait is OFF</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-300">Set &theta;<sub>1</sub></span>
+                  <span id="lblManualTh1" class="mono text-sky-300">0.0&deg;</span>
+                </div>
+                <input type="range" id="inpManualTh1" min="-90" max="90" step="1" value="0" />
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="text-slate-300">Set &theta;<sub>2</sub></span>
+                  <span id="lblManualTh2" class="mono text-purple-300">90.0&deg;</span>
+                </div>
+                <input type="range" id="inpManualTh2" min="-160" max="160" step="1" value="90" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: VELOCITY CONTROL & SERVO MAPPING -->
+        <div id="tabControl" class="cfg-tab-content hidden space-y-3 text-xs">
+          <!-- KP_POS -->
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300 font-medium">Position Feedback Gain (<code class="mono text-sky-400">KP_POS</code>)</span>
+              <span id="lblKpPos" class="mono text-sky-300">8.0 s<sup>-1</sup></span>
+            </div>
+            <input type="range" id="inpKpPos" min="0.0" max="30.0" step="0.5" value="8.0" />
+            <p class="text-[10px] text-slate-400 mt-0.5">Used in Jacobian Velocity mode: <code class="mono">vCmd = vDes + KP_POS * (pDes - pAct)</code></p>
+          </div>
+
+          <!-- LAMBDA -->
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300 font-medium">DLS Singularity Damping (<code class="mono text-sky-400">LAMBDA</code>)</span>
+              <span id="lblLambda" class="mono text-sky-300">0.020</span>
+            </div>
+            <input type="range" id="inpLambda" min="0.001" max="0.15" step="0.001" value="0.02" />
+            <p class="text-[10px] text-slate-400 mt-0.5">Damped Least Squares: <code class="mono">&theta;_dot = J^T (J J^T + &lambda;&sup2;I)^-1 vCmd</code></p>
+          </div>
+
+          <!-- SERVO_MAX_SPEED_DPS -->
+          <div>
+            <div class="flex justify-between mb-1">
+              <span class="text-slate-300 font-medium">Max Servo Speed Clamp (<code class="mono text-amber-400">SERVO_MAX_SPEED_DPS</code>)</span>
+              <span id="lblServoSpeed" class="mono text-amber-300">300 &deg;/s</span>
+            </div>
+            <input type="range" id="inpServoSpeed" min="30" max="600" step="10" value="300" />
+          </div>
+
+          <!-- Servo Calibration Offsets & Signs -->
+          <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+            <div class="bg-slate-900/70 p-2 rounded border border-slate-800">
+              <div class="font-semibold text-sky-400 mb-1">Hip Servo Calibration</div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-slate-400">HIP_SIGN:</span>
+                <button id="btnHipSign" class="px-2 py-0.5 rounded bg-slate-800 text-white mono border border-slate-700">+1.0</button>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">OFFSET: <span id="lblHipOffset" class="mono text-white">90&deg;</span></span>
+              </div>
+              <input type="range" id="inpHipOffset" min="45" max="135" step="1" value="90" class="mt-1" />
+            </div>
+
+            <div class="bg-slate-900/70 p-2 rounded border border-slate-800">
+              <div class="font-semibold text-purple-400 mb-1">Knee Servo Calibration</div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-slate-400">KNEE_SIGN:</span>
+                <button id="btnKneeSign" class="px-2 py-0.5 rounded bg-slate-800 text-white mono border border-slate-700">+1.0</button>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">OFFSET: <span id="lblKneeOffset" class="mono text-white">90&deg;</span></span>
+              </div>
+              <input type="range" id="inpKneeOffset" min="45" max="135" step="1" value="90" class="mt-1" />
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    /***************************************************************************
+     * EXACT PORT OF ESP32 C++ ARDUINO MODEL & KINEMATICS ENGINE
+     ***************************************************************************/
+    const D2R = Math.PI / 180.0;
+    const R2D = 180.0 / Math.PI;
+    const DT  = 0.02; // 50 Hz fixed control timestep [s]
+
+    // Configurable parameters matching C++ defaults
+    const defaultConfig = {
+      L1: 0.10,
+      L2: 0.10,
+      ELBOW: 1, // +1 (knee backward) or -1 (knee forward)
+      HIP_SIGN: 1.0,
+      HIP_OFFSET_DEG: 90.0,
+      KNEE_SIGN: 1.0,
+      KNEE_OFFSET_DEG: 90.0,
+      T1_MIN: -60.0,
+      T1_MAX: 60.0,
+      T2_MIN: 10.0,
+      T2_MAX: 150.0,
+      US_MIN: 500,
+      US_MAX: 2400,
+      SERVO_MAX_SPEED_DPS: 300.0,
+      gaitPeriod: 1.2,
+      DUTY: 0.5,
+      STRIDE: 0.06,
+      STEP_H: 0.03,
+      X0: 0.00,
+      Z_GROUND: -0.15,
+      KP_POS: 8.0,
+      LAMBDA: 0.02
+    };
+
+    let cfg = { ...defaultConfig };
+
+    // Dynamic state variables
+    let th1 = 0.0;            // Hip angle [rad] from downward vertical (+ forward)
+    let th2 = 0.0;            // Knee angle [rad] relative to thigh
+    let td1_actual = 0.0;     // Current joint velocity [rad/s]
+    let td2_actual = 0.0;
+    let walking = false;
+    let velocityMode = false; // false = Direct IK Position, true = Jacobian Velocity
+    let phase = 0.0;          // 0..1 gait phase
+
+    // Target / Actual telemetry state
+    let pDes = { x: cfg.X0, z: cfg.Z_GROUND };
+    let vDes = { x: 0.0, z: 0.0 };
+    let pAct = { x: 0.0, z: -0.15 };
+    let vCmd = { x: 0.0, z: 0.0 };
+    let isOutOfReach = false;
+    let isHipLimitClamped = false;
+    let isKneeLimitClamped = false;
+
+    // Interactive dragging state when walking is OFF
+    let manualTargetActive = false;
+    let manualTarget = { x: cfg.X0, z: cfg.Z_GROUND };
+
+    // Visualization histories
+    const footTrail = [];
+    const MAX_TRAIL_LEN = 90;
+    const telemetryHistory = [];
+    const MAX_PLOT_LEN = 180;
+    let activePlotTab = 'xz'; // 'xz', 'angles', 'error'
+
+    // Helper: constrain
+    function constrain(val, minVal, maxVal) {
+      return Math.max(minVal, Math.min(maxVal, val));
+    }
+
+    // ---------- Forward Kinematics ----------
+    function fk(t1, t2) {
+      return {
+        x:  cfg.L1 * Math.sin(t1) + cfg.L2 * Math.sin(t1 + t2),
+        z: -cfg.L1 * Math.cos(t1) - cfg.L2 * Math.cos(t1 + t2)
+      };
+    }
+
+    function fkKnee(t1) {
+      return {
+        x:  cfg.L1 * Math.sin(t1),
+        z: -cfg.L1 * Math.cos(t1)
+      };
+    }
+
+    // ---------- Inverse Kinematics ----------
+    // Returns { ok, t1, t2 }
+    function ik(x, z) {
+      let ok = true;
+      let D = (x * x + z * z - cfg.L1 * cfg.L1 - cfg.L2 * cfg.L2) / (2.0 * cfg.L1 * cfg.L2);
+      if (D > 1.0)  { D = 1.0;  ok = false; }
+      if (D < -1.0) { D = -1.0; ok = false; }
+      const t2 = Math.atan2(cfg.ELBOW * Math.sqrt(Math.max(0.0, 1.0 - D * D)), D);
+      const phi  = Math.atan2(x, -z);
+      const beta = Math.atan2(cfg.L2 * Math.sin(t2), cfg.L1 + cfg.L2 * Math.cos(t2));
+      const t1 = phi - beta;
+      return { ok, t1, t2 };
+    }
+
+    // ---------- Analytic Jacobian ----------
+    function jacobian(t1, t2) {
+      const s1 = Math.sin(t1), c1 = Math.cos(t1);
+      const s12 = Math.sin(t1 + t2), c12 = Math.cos(t1 + t2);
+      return [
+        [cfg.L1 * c1 + cfg.L2 * c12, cfg.L2 * c12],
+        [cfg.L1 * s1 + cfg.L2 * s12, cfg.L2 * s12]
+      ];
+    }
+
+    // ---------- Damped Least Squares Solver ----------
+    // theta_dot = J^T (J J^T + lambda^2 I)^-1 v
+    function dlsSolve(J, v) {
+      const lam2 = cfg.LAMBDA * cfg.LAMBDA;
+      const A00 = J[0][0] * J[0][0] + J[0][1] * J[0][1] + lam2;
+      const A01 = J[0][0] * J[1][0] + J[0][1] * J[1][1];
+      const A11 = J[1][0] * J[1][0] + J[1][1] * J[1][1] + lam2;
+      const det = A00 * A11 - A01 * A01;
+      const y0 = ( A11 * v.x - A01 * v.z) / det;
+      const y1 = (-A01 * v.x + A00 * v.z) / det;
+      const td1 = J[0][0] * y0 + J[1][0] * y1;
+      const td2 = J[0][1] * y0 + J[1][1] * y1;
+      return { td1, td2 };
+    }
+
+    // ---------- Trajectory Generator (Stance = line, Swing = cycloid) ----------
+    function trajectory(ph) {
+      const Ts  = cfg.DUTY * cfg.gaitPeriod;
+      const Tsw = (1.0 - cfg.DUTY) * cfg.gaitPeriod;
+      const p = { x: 0, z: 0 };
+      const v = { x: 0, z: 0 };
+
+      if (ph < cfg.DUTY) {
+        // Stance: foot moves backward on the ground
+        const s = ph / cfg.DUTY;
+        p.x = cfg.X0 + cfg.STRIDE * 0.5 - cfg.STRIDE * s;
+        p.z = cfg.Z_GROUND;
+        v.x = -cfg.STRIDE / Ts;
+        v.z = 0.0;
+      } else {
+        // Swing: lift and return forward along a cycloid
+        const s = (ph - cfg.DUTY) / (1.0 - cfg.DUTY);
+        const a = 2.0 * Math.PI * s;
+        p.x = (cfg.X0 - cfg.STRIDE * 0.5) + cfg.STRIDE * (s - Math.sin(a) / (2.0 * Math.PI));
+        p.z = cfg.Z_GROUND + cfg.STEP_H * (1.0 - Math.cos(a)) * 0.5;
+        v.x = cfg.STRIDE * (1.0 - Math.cos(a)) / Tsw;
+        v.z = cfg.STEP_H * Math.PI * Math.sin(a) / Tsw;
+      }
+      return { p, v };
+    }
+
+    // ---------- Joint Limits & Servo PWM Calculation ----------
+    function applyJointLimits() {
+      const min1 = cfg.T1_MIN * D2R, max1 = cfg.T1_MAX * D2R;
+      const min2 = cfg.T2_MIN * D2R, max2 = cfg.T2_MAX * D2R;
+
+      isHipLimitClamped  = (th1 < min1 - 1e-5 || th1 > max1 + 1e-5);
+      isKneeLimitClamped = (th2 < min2 - 1e-5 || th2 > max2 + 1e-5);
+
+      th1 = constrain(th1, min1, max1);
+      th2 = constrain(th2, min2, max2);
+    }
+
+    function computeServoPWM(theta_rad, sign, offsetDeg) {
+      let deg = offsetDeg + sign * theta_rad * R2D;
+      deg = constrain(deg, 0.0, 180.0);
+      const us = cfg.US_MIN + Math.floor((deg / 180.0) * (cfg.US_MAX - cfg.US_MIN));
+      return { deg, us };
+    }
+
+    function goToStand() {
+      manualTargetActive = false;
+      manualTarget = { x: cfg.X0, z: cfg.Z_GROUND };
+      pDes = { x: cfg.X0, z: cfg.Z_GROUND };
+      vDes = { x: 0, z: 0 };
+      const res = ik(cfg.X0, cfg.Z_GROUND);
+      isOutOfReach = !res.ok;
+      th1 = res.t1;
+      th2 = res.t2;
+      td1_actual = 0;
+      td2_actual = 0;
+      applyJointLimits();
+      pAct = fk(th1, th2);
+      syncManualAngleSliders();
+    }
+
+    /***************************************************************************
+     * SERIAL MONITOR LOGGING & COMMAND HANDLER
+     ***************************************************************************/
+    const serialLogEl = document.getElementById('serialLog');
+    let lastWarnTime = 0;
+
+    function logSerial(msg, type = 'info') {
+      const line = document.createElement('div');
+      const now = new Date();
+      const ts = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+
+      let colorClass = 'text-emerald-400';
+      if (type === 'warn') colorClass = 'text-amber-400';
+      if (type === 'cmd')  colorClass = 'text-sky-400';
+
+      line.className = `${colorClass} leading-relaxed`;
+      line.innerHTML = `<span class="text-slate-600 select-none">[${ts}] </span>${msg}`;
+      serialLogEl.appendChild(line);
+      serialLogEl.scrollTop = serialLogEl.scrollHeight;
+
+      while (serialLogEl.children.length > 80) {
+        serialLogEl.removeChild(serialLogEl.firstChild);
+      }
+    }
+
+    function handleSerialChar(c) {
+      if (c === 'g') {
+        walking = !walking;
+        if (!walking) {
+          goToStand();
+        } else {
+          manualTargetActive = false;
+        }
+        logSerial(walking ? 'gait ON' : 'gait OFF', 'info');
+        updateTopBarUI();
+      } else if (c === 'm') {
+        velocityMode = !velocityMode;
+        // Resync state to current trajectory point (matches C++ handleSerial)
+        const traj = walking
+          ? trajectory(phase)
+          : { p: { x: pDes.x, z: pDes.z }, v: { x: 0, z: 0 } };
+        const res = ik(traj.p.x, traj.p.z);
+        th1 = res.t1;
+        th2 = res.t2;
+        applyJointLimits();
+        logSerial(velocityMode ? 'mode: Jacobian velocity' : 'mode: IK position', 'info');
+        updateTopBarUI();
+      } else if (c === '+') {
+        cfg.gaitPeriod = Math.max(0.4, +(cfg.gaitPeriod - 0.1).toFixed(2));
+        document.getElementById('inpGaitPeriod').value = cfg.gaitPeriod;
+        document.getElementById('lblGaitPeriod').textContent = cfg.gaitPeriod.toFixed(2) + ' s';
+        logSerial(`period ${cfg.gaitPeriod.toFixed(2)}`, 'info');
+        updateTopBarUI();
+      } else if (c === '-') {
+        cfg.gaitPeriod = Math.min(3.0, +(cfg.gaitPeriod + 0.1).toFixed(2));
+        document.getElementById('inpGaitPeriod').value = cfg.gaitPeriod;
+        document.getElementById('lblGaitPeriod').textContent = cfg.gaitPeriod.toFixed(2) + ' s';
+        logSerial(`period ${cfg.gaitPeriod.toFixed(2)}`, 'info');
+        updateTopBarUI();
+      }
+    }
+
+    /***************************************************************************
+     * FIXED-RATE 50HZ CONTROL STEP (Matches void loop() in ESP32 sketch)
+     ***************************************************************************/
+    function stepControlLoop() {
+      const prevTh1 = th1;
+      const prevTh2 = th2;
+
+      if (walking) {
+        phase += DT / cfg.gaitPeriod;
+        if (phase >= 1.0) phase -= 1.0;
+        document.getElementById('sliderPhase').value = phase;
+
+        const traj = trajectory(phase);
+        pDes = traj.p;
+        vDes = traj.v;
+      } else if (manualTargetActive) {
+        pDes = { x: manualTarget.x, z: manualTarget.z };
+        vDes = { x: 0.0, z: 0.0 };
+      }
+
+      if (walking || manualTargetActive) {
+        if (!velocityMode) {
+          // ---- Mode A: Direct Inverse Kinematics ----
+          const res = ik(pDes.x, pDes.z);
+          isOutOfReach = !res.ok;
+          if (!res.ok) {
+            const now = performance.now();
+            if (now - lastWarnTime > 600) {
+              logSerial('warn: target out of reach (clamped)', 'warn');
+              lastWarnTime = now;
+            }
+          }
+          th1 = res.t1;
+          th2 = res.t2;
+          applyJointLimits();
+          td1_actual = (th1 - prevTh1) / DT;
+          td2_actual = (th2 - prevTh2) / DT;
+        } else {
+          // ---- Mode B: Jacobian Velocity Control ----
+          const checkReach = ik(pDes.x, pDes.z);
+          isOutOfReach = !checkReach.ok;
+
+          pAct = fk(th1, th2);
+          vCmd.x = vDes.x + cfg.KP_POS * (pDes.x - pAct.x);
+          vCmd.z = vDes.z + cfg.KP_POS * (pDes.z - pAct.z);
+
+          const J = jacobian(th1, th2);
+          let { td1, td2 } = dlsSolve(J, vCmd);
+
+          const vmax = cfg.SERVO_MAX_SPEED_DPS * D2R;
+          td1 = constrain(td1, -vmax, vmax);
+          td2 = constrain(td2, -vmax, vmax);
+
+          td1_actual = td1;
+          td2_actual = td2;
+
+          th1 += td1 * DT;
+          th2 += td2 * DT;
+          applyJointLimits();
+        }
+        syncManualAngleSliders();
+      } else {
+        td1_actual = 0;
+        td2_actual = 0;
+      }
+
+      pAct = fk(th1, th2);
+
+      // Record foot trail
+      footTrail.push({ x: pAct.x, z: pAct.z });
+      if (footTrail.length > MAX_TRAIL_LEN) footTrail.shift();
+
+      // Record oscilloscope telemetry
+      const posErrMm = Math.hypot(pDes.x - pAct.x, pDes.z - pAct.z) * 1000.0;
+      telemetryHistory.push({
+        desX: pDes.x,
+        desZ: pDes.z,
+        actX: pAct.x,
+        actZ: pAct.z,
+        th1Deg: th1 * R2D,
+        th2Deg: th2 * R2D,
+        errMm: posErrMm
+      });
+      if (telemetryHistory.length > MAX_PLOT_LEN) telemetryHistory.shift();
+    }
+
+    /***************************************************************************
+     * WORKSPACE POLYGON PRECOMPUTATION (JOINT-LIMIT ENVELOPE)
+     ***************************************************************************/
+    let cachedWorkspacePoly = [];
+    function rebuildWorkspacePolygon() {
+      const poly = [];
+      const steps = 40;
+      const t1Min = cfg.T1_MIN * D2R, t1Max = cfg.T1_MAX * D2R;
+      const t2Min = cfg.T2_MIN * D2R, t2Max = cfg.T2_MAX * D2R;
+
+      // Edge 1: t1 from min to max at t2 = t2Min
+      for (let i = 0; i <= steps; i++) {
+        const t1 = t1Min + (t1Max - t1Min) * (i / steps);
+        poly.push(fk(t1, t2Min));
+      }
+      // Edge 2: t2 from min to max at t1 = t1Max
+      for (let i = 0; i <= steps; i++) {
+        const t2 = t2Min + (t2Max - t2Min) * (i / steps);
+        poly.push(fk(t1Max, t2));
+      }
+      // Edge 3: t1 from max to min at t2 = t2Max
+      for (let i = 0; i <= steps; i++) {
+        const t1 = t1Max - (t1Max - t1Min) * (i / steps);
+        poly.push(fk(t1, t2Max));
+      }
+      // Edge 4: t2 from max to min at t1 = t1Min
+      for (let i = 0; i <= steps; i++) {
+        const t2 = t2Max - (t2Max - t2Min) * (i / steps);
+        poly.push(fk(t1Min, t2));
+      }
+      cachedWorkspacePoly = poly;
+    }
+
+    /***************************************************************************
+     * 2D CANVAS RENDERER (SAGITTAL PLANE VIEW)
+     ***************************************************************************/
+    const simCanvas = document.getElementById('simCanvas');
+    const ctx = simCanvas.getContext('2d');
+
+    // Coordinate transform helpers: Hip is at (originX, originY), scale in px/meter
+    function getCanvasTransform() {
+      const w = simCanvas.width;
+      const h = simCanvas.height;
+      const scale = Math.min(w, h) * 1.65; // ~0.25m fits comfortably
+      const originX = w * 0.5;
+      const originY = h * 0.27;
+      return { w, h, scale, originX, originY };
+    }
+
+    function worldToScreen(wx, wz, tr) {
+      return {
+        x: tr.originX + wx * tr.scale,
+        y: tr.originY - wz * tr.scale // +z is UP on canvas
+      };
+    }
+
+    function screenToWorld(sx, sy, tr) {
+      return {
+        x: (sx - tr.originX) / tr.scale,
+        z: -(sy - tr.originY) / tr.scale
+      };
+    }
+
+    function drawArrow(ctx, x1, y1, x2, y2, color, width = 2) {
+      const headlen = 8;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 2) return;
+      const angle = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - headlen * Math.cos(angle - Math.PI / 6), y2 - headlen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - headlen * Math.cos(angle + Math.PI / 6), y2 - headlen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function renderSimCanvas() {
+      const tr = getCanvasTransform();
+      ctx.clearRect(0, 0, tr.w, tr.h);
+
+      // 1. Engineering Grid (2cm minor, 10cm major)
+      ctx.save();
+      const minorStep = 0.02; // 2cm
+      ctx.lineWidth = 1;
+
+      for (let gx = -0.40; gx <= 0.40; gx += minorStep) {
+        const isMajor = Math.abs(Math.round(gx * 100) % 10) === 0;
+        const p = worldToScreen(gx, 0, tr);
+        ctx.strokeStyle = isMajor ? 'rgba(51, 65, 85, 0.55)' : 'rgba(30, 41, 59, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(p.x, 0);
+        ctx.lineTo(p.x, tr.h);
+        ctx.stroke();
+
+        if (isMajor && Math.abs(gx) > 0.001) {
+          ctx.fillStyle = 'rgba(100, 116, 139, 0.7)';
+          ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.fillText(`${(gx * 100).toFixed(0)}cm`, p.x + 3, tr.originY - 4);
+        }
+      }
+
+      for (let gz = -0.30; gz <= 0.10; gz += minorStep) {
+        const isMajor = Math.abs(Math.round(gz * 100) % 10) === 0;
+        const p = worldToScreen(0, gz, tr);
+        ctx.strokeStyle = isMajor ? 'rgba(51, 65, 85, 0.55)' : 'rgba(30, 41, 59, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(0, p.y);
+        ctx.lineTo(tr.w, p.y);
+        ctx.stroke();
+
+        if (isMajor && Math.abs(gz) > 0.001) {
+          ctx.fillStyle = 'rgba(100, 116, 139, 0.7)';
+          ctx.font = '10px "JetBrains Mono", monospace';
+          ctx.fillText(`${(gz * 100).toFixed(0)}cm`, tr.originX + 5, p.y - 4);
+        }
+      }
+
+      // Main X and Z axes through Hip (0,0)
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, tr.originY);
+      ctx.lineTo(tr.w, tr.originY);
+      ctx.moveTo(tr.originX, 0);
+      ctx.lineTo(tr.originX, tr.h);
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. Reachable Workspace & Joint Limit Envelope
+      if (document.getElementById('chkWorkspace').checked) {
+        ctx.save();
+        const rMax = (cfg.L1 + cfg.L2) * tr.scale;
+        const rMin = Math.abs(cfg.L1 - cfg.L2) * tr.scale;
+
+        // Outer reach circle
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(tr.originX, tr.originY, rMax, 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (rMin > 1) {
+          ctx.beginPath();
+          ctx.arc(tr.originX, tr.originY, rMin, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        // Joint-limited workspace polygon
+        if (cachedWorkspacePoly.length > 0) {
+          ctx.beginPath();
+          cachedWorkspacePoly.forEach((pt, idx) => {
+            const sp = worldToScreen(pt.x, pt.z, tr);
+            if (idx === 0) ctx.moveTo(sp.x, sp.y);
+            else ctx.lineTo(sp.x, sp.y);
+          });
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.07)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3. Ground Plane at Z_GROUND
+      ctx.save();
+      const groundY = worldToScreen(0, cfg.Z_GROUND, tr).y;
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, groundY);
+      ctx.lineTo(tr.w, groundY);
+      ctx.stroke();
+
+      // Ground hatch marks
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.5)';
+      ctx.lineWidth = 1;
+      for (let hx = 0; hx < tr.w; hx += 14) {
+        ctx.beginPath();
+        ctx.moveTo(hx, groundY);
+        ctx.lineTo(hx - 8, groundY + 10);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillText(`Z_GROUND = ${cfg.Z_GROUND.toFixed(3)}m`, 12, groundY - 6);
+      ctx.restore();
+
+      // 4. Complete Gait Trajectory Loop (Stance + Swing Cycloid)
+      ctx.save();
+      ctx.beginPath();
+      const N_TRAJ = 80;
+      for (let i = 0; i <= N_TRAJ; i++) {
+        const ph = i / N_TRAJ;
+        const { p } = trajectory(ph);
+        const sp = worldToScreen(p.x, p.z, tr);
+        if (i === 0) ctx.moveTo(sp.x, sp.y);
+        else ctx.lineTo(sp.x, sp.y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.06)';
+      ctx.fill();
+      ctx.restore();
+
+      // 5. Actual Foot Motion Trail
+      if (document.getElementById('chkTrail').checked && footTrail.length > 1) {
+        ctx.save();
+        for (let i = 1; i < footTrail.length; i++) {
+          const alpha = (i / footTrail.length) * 0.75;
+          const p0 = worldToScreen(footTrail[i - 1].x, footTrail[i - 1].z, tr);
+          const p1 = worldToScreen(footTrail[i].x, footTrail[i].z, tr);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Compute Joint Screen Positions
+      const hipScreen  = worldToScreen(0, 0, tr);
+      const kneeWorld  = fkKnee(th1);
+      const kneeScreen = worldToScreen(kneeWorld.x, kneeWorld.z, tr);
+      const footScreen = worldToScreen(pAct.x, pAct.z, tr);
+      const desScreen  = worldToScreen(pDes.x, pDes.z, tr);
+
+      // 6. Angle Reference Lines & Arcs (theta1 and theta2)
+      if (document.getElementById('chkAngles').checked) {
+        ctx.save();
+        // Downward vertical reference from hip for theta1
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(hipScreen.x, hipScreen.y);
+        ctx.lineTo(hipScreen.x, hipScreen.y + 65);
+        ctx.stroke();
+
+        // Thigh extension reference line from knee for theta2
+        const extWorldX = kneeWorld.x + 0.055 * Math.sin(th1);
+        const extWorldZ = kneeWorld.z - 0.055 * Math.cos(th1);
+        const extScreen = worldToScreen(extWorldX, extWorldZ, tr);
+        ctx.beginPath();
+        ctx.moveTo(kneeScreen.x, kneeScreen.y);
+        ctx.lineTo(extScreen.x, extScreen.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Arc for theta1 (measured from downward vertical = PI/2 in canvas coords)
+        const startA1 = Math.PI / 2;
+        const endA1   = Math.PI / 2 - th1;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(hipScreen.x, hipScreen.y, 38, startA1, endA1, th1 > 0);
+        ctx.stroke();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.fillText(`θ1=${(th1 * R2D).toFixed(1)}°`, hipScreen.x + 14, hipScreen.y + 46);
+
+        // Arc for theta2 (measured from thigh extension angle)
+        const thighAngleCanvas = Math.PI / 2 - th1;
+        const shankAngleCanvas = Math.PI / 2 - (th1 + th2);
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(kneeScreen.x, kneeScreen.y, 32, thighAngleCanvas, shankAngleCanvas, th2 > 0);
+        ctx.stroke();
+
+        ctx.fillStyle = '#c084fc';
+        ctx.fillText(`θ2=${(th2 * R2D).toFixed(1)}°`, kneeScreen.x + 12, kneeScreen.y + 26);
+        ctx.restore();
+      }
+
+      // 7. Robot Chassis / Hip Mount Block at (0,0)
+      ctx.save();
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(hipScreen.x - 42, hipScreen.y - 18, 84, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Chassis detail bolts
+      ctx.fillStyle = '#64748b';
+      [-30, 30].forEach(dx => {
+        ctx.beginPath();
+        ctx.arc(hipScreen.x + dx, hipScreen.y - 6, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+
+      // 8. Thigh Link (L1) and Shank Link (L2)
+      ctx.save();
+      // Thigh L1 outer glow + structural beam
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(hipScreen.x, hipScreen.y);
+      ctx.lineTo(kneeScreen.x, kneeScreen.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(hipScreen.x, hipScreen.y);
+      ctx.lineTo(kneeScreen.x, kneeScreen.y);
+      ctx.stroke();
+
+      // Shank L2 structural beam
+      ctx.strokeStyle = '#7e22ce';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(kneeScreen.x, kneeScreen.y);
+      ctx.lineTo(footScreen.x, footScreen.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(kneeScreen.x, kneeScreen.y);
+      ctx.lineTo(footScreen.x, footScreen.y);
+      ctx.stroke();
+
+      // Hip Joint Pivot
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(hipScreen.x, hipScreen.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Knee Joint Pivot
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(kneeScreen.x, kneeScreen.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Actual Foot Pad (pAct)
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(footScreen.x, footScreen.y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 9. Desired Target Marker (pDes) & Velocity Vectors
+      ctx.save();
+      // Target crosshair + ring
+      ctx.strokeStyle = isOutOfReach ? '#f43f5e' : '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(desScreen.x, desScreen.y, 9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(desScreen.x - 13, desScreen.y);
+      ctx.lineTo(desScreen.x + 13, desScreen.y);
+      ctx.moveTo(desScreen.x, desScreen.y - 13);
+      ctx.lineTo(desScreen.x, desScreen.y + 13);
+      ctx.stroke();
+
+      // Dashed error line between pDes and pAct
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.6)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(desScreen.x, desScreen.y);
+      ctx.lineTo(footScreen.x, footScreen.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Velocity Vectors (vDes and vCmd)
+      if (document.getElementById('chkJacobianVec').checked) {
+        const velScale = 0.22 * tr.scale; // scale m/s to pixels
+        if (Math.hypot(vDes.x, vDes.z) > 0.005) {
+          drawArrow(
+            ctx,
+            desScreen.x,
+            desScreen.y,
+            desScreen.x + vDes.x * velScale,
+            desScreen.y - vDes.z * velScale,
+            '#fbbf24',
+            2
+          );
+        }
+        if (velocityMode && Math.hypot(vCmd.x, vCmd.z) > 0.005) {
+          drawArrow(
+            ctx,
+            footScreen.x,
+            footScreen.y,
+            footScreen.x + vCmd.x * velScale,
+            footScreen.y - vCmd.z * velScale,
+            '#38bdf8',
+            2
+          );
+        }
+      }
+      ctx.restore();
+    }
+
+    /***************************************************************************
+     * REAL-TIME TELEMETRY OSCILLOSCOPE RENDERER
+     ***************************************************************************/
+    const plotCanvas = document.getElementById('plotCanvas');
+    const pctx = plotCanvas.getContext('2d');
+
+    function renderPlotCanvas() {
+      const w = plotCanvas.width;
+      const h = plotCanvas.height;
+      pctx.clearRect(0, 0, w, h);
+
+      // Subtle horizontal grid lines
+      pctx.strokeStyle = 'rgba(30, 41, 59, 0.8)';
+      pctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = (h / 4) * i;
+        pctx.beginPath();
+        pctx.moveTo(0, y);
+        pctx.lineTo(w, y);
+        pctx.stroke();
+      }
+
+      if (telemetryHistory.length < 2) return;
+
+      const drawSeries = (getter, minVal, maxVal, color, dashed = false) => {
+        pctx.save();
+        pctx.strokeStyle = color;
+        pctx.lineWidth = 1.8;
+        if (dashed) pctx.setLineDash([4, 3]);
+        pctx.beginPath();
+        telemetryHistory.forEach((pt, idx) => {
+          const x = (idx / (MAX_PLOT_LEN - 1)) * w;
+          const norm = (getter(pt) - minVal) / (maxVal - minVal || 1);
+          const y = h - constrain(norm, 0.03, 0.97) * h;
+          if (idx === 0) pctx.moveTo(x, y);
+          else pctx.lineTo(x, y);
+        });
+        pctx.stroke();
+        pctx.restore();
+      };
+
+      if (activePlotTab === 'xz') {
+        // Range [-0.22, +0.12] m
+        const minM = -0.22, maxM = 0.10;
+        drawSeries(d => d.desX, minM, maxM, '#fbbf24', true);
+        drawSeries(d => d.desZ, minM, maxM, '#f59e0b', true);
+        drawSeries(d => d.actX, minM, maxM, '#38bdf8', false);
+        drawSeries(d => d.actZ, minM, maxM, '#10b981', false);
+      } else if (activePlotTab === 'angles') {
+        // Range [-160, +160] deg
+        const minD = -160, maxD = 160;
+        drawSeries(d => d.th1Deg, minD, maxD, '#38bdf8', false);
+        drawSeries(d => d.th2Deg, minD, maxD, '#c084fc', false);
+      } else if (activePlotTab === 'error') {
+        // Range [0, 30] mm
+        const maxErr = Math.max(15, ...telemetryHistory.map(d => d.errMm));
+        drawSeries(d => d.errMm, 0, maxErr, '#f43f5e', false);
+      }
+    }
+
+    /***************************************************************************
+     * DOM & HUD TELEMETRY UPDATER
+     ***************************************************************************/
+    function updateHUDAndGauges() {
+      // Cartesian State Overlay
+      document.getElementById('hudPDes').textContent =
+        `(${pDes.x >= 0 ? '+' : ''}${pDes.x.toFixed(3)}, ${pDes.z.toFixed(3)}) m`;
+      document.getElementById('hudPAct').textContent =
+        `(${pAct.x >= 0 ? '+' : ''}${pAct.x.toFixed(3)}, ${pAct.z.toFixed(3)}) m`;
+
+      const errMm = Math.hypot(pDes.x - pAct.x, pDes.z - pAct.z) * 1000.0;
+      document.getElementById('hudPErr').textContent = `${errMm.toFixed(2)} mm`;
+
+      document.getElementById('hudVDes').textContent =
+        `(${vDes.x >= 0 ? '+' : ''}${vDes.x.toFixed(2)}, ${vDes.z >= 0 ? '+' : ''}${vDes.z.toFixed(2)}) m/s`;
+
+      const J = jacobian(th1, th2);
+      const detJ = Math.abs(J[0][0] * J[1][1] - J[0][1] * J[1][0]);
+      document.getElementById('hudDetJ').textContent = `|det(J)| = ${detJ.toFixed(4)}`;
+
+      // Phase badge
+      const phaseBadge = document.getElementById('phaseBadge');
+      const lblPhaseVal = document.getElementById('lblPhaseVal');
+      const lblPhaseState = document.getElementById('lblPhaseState');
+      lblPhaseVal.textContent = phase.toFixed(2);
+
+      if (!walking) {
+        phaseBadge.textContent = manualTargetActive ? 'MANUAL IK/VEL' : 'STAND POSE';
+        lblPhaseState.textContent = 'PAUSED / STAND';
+        lblPhaseState.className = 'px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700';
+      } else if (phase < cfg.DUTY) {
+        phaseBadge.textContent = `STANCE (${(phase * 100).toFixed(0)}%)`;
+        lblPhaseState.textContent = 'STANCE (GROUND CONTACT)';
+        lblPhaseState.className = 'px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else {
+        phaseBadge.textContent = `SWING (${(phase * 100).toFixed(0)}%)`;
+        lblPhaseState.textContent = 'SWING (CYCLOID LIFT)';
+        lblPhaseState.className = 'px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      }
+
+      // Warning badges
+      const reachBadge = document.getElementById('reachWarningBadge');
+      reachBadge.classList.toggle('hidden', !isOutOfReach);
+      reachBadge.classList.toggle('flex', isOutOfReach);
+
+      const limitBadge = document.getElementById('limitWarningBadge');
+      const anyLimit = isHipLimitClamped || isKneeLimitClamped;
+      limitBadge.classList.toggle('hidden', !anyLimit);
+      limitBadge.classList.toggle('flex', anyLimit);
+
+      // Servo PWM Outputs
+      const hipPWM  = computeServoPWM(th1, cfg.HIP_SIGN, cfg.HIP_OFFSET_DEG);
+      const kneePWM = computeServoPWM(th2, cfg.KNEE_SIGN, cfg.KNEE_OFFSET_DEG);
+
+      document.getElementById('valTh1Deg').textContent = `${th1 >= 0 ? '+' : ''}${(th1 * R2D).toFixed(1)}°`;
+      document.getElementById('valTh1Rad').textContent = `${th1.toFixed(3)} rad`;
+      document.getElementById('valHipServoDeg').textContent = `${hipPWM.deg.toFixed(1)}°`;
+      document.getElementById('valHipVel').textContent = `ω1: ${(td1_actual * R2D).toFixed(0)} °/s`;
+      document.getElementById('valHipUs').textContent = `${hipPWM.us} μs`;
+      document.getElementById('barHipUs').style.width = `${((hipPWM.us - cfg.US_MIN) / (cfg.US_MAX - cfg.US_MIN)) * 100}%`;
+
+      document.getElementById('valTh2Deg').textContent = `${th2 >= 0 ? '+' : ''}${(th2 * R2D).toFixed(1)}°`;
+      document.getElementById('valTh2Rad').textContent = `${th2.toFixed(3)} rad`;
+      document.getElementById('valKneeServoDeg').textContent = `${kneePWM.deg.toFixed(1)}°`;
+      document.getElementById('valKneeVel').textContent = `ω2: ${(td2_actual * R2D).toFixed(0)} °/s`;
+      document.getElementById('valKneeUs').textContent = `${kneePWM.us} μs`;
+      document.getElementById('barKneeUs').style.width = `${((kneePWM.us - cfg.US_MIN) / (cfg.US_MAX - cfg.US_MIN)) * 100}%`;
+
+      const hipTag = document.getElementById('hipLimitTag');
+      hipTag.textContent = isHipLimitClamped ? 'CLAMPED' : 'OK';
+      hipTag.className = isHipLimitClamped
+        ? 'text-[10px] mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/40'
+        : 'text-[10px] mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+
+      const kneeTag = document.getElementById('kneeLimitTag');
+      kneeTag.textContent = isKneeLimitClamped ? 'CLAMPED' : 'OK';
+      kneeTag.className = isKneeLimitClamped
+        ? 'text-[10px] mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/40'
+        : 'text-[10px] mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+    }
+
+    function updateTopBarUI() {
+      const btnGait = document.getElementById('btnToggleGait');
+      const iconGait = document.getElementById('iconGait');
+      const txtGait = document.getElementById('txtGait');
+
+      if (walking) {
+        btnGait.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-medium text-xs transition-all border bg-amber-500/20 border-amber-500/50 text-amber-300 hover:bg-amber-500/30 active:scale-95';
+        iconGait.className = 'fa-solid fa-pause';
+        txtGait.textContent = 'Gait: ON (Walking)';
+      } else {
+        btnGait.className = 'flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-medium text-xs transition-all border bg-emerald-600/20 border-emerald-500/50 text-emerald-300 hover:bg-emerald-600/30 active:scale-95';
+        iconGait.className = 'fa-solid fa-play';
+        txtGait.textContent = 'Gait: OFF (Stand)';
+      }
+
+      const txtMode = document.getElementById('txtMode');
+      txtMode.textContent = velocityMode ? 'Mode: Jacobian Velocity' : 'Mode: IK Position';
+
+      document.getElementById('hdrPeriod').textContent = cfg.gaitPeriod.toFixed(2);
+
+      const txtElbow = document.getElementById('txtElbow');
+      txtElbow.textContent = cfg.ELBOW === 1 ? 'ELBOW: +1 (Back)' : 'ELBOW: -1 (Fwd)';
+    }
+
+    function syncManualAngleSliders() {
+      const s1 = document.getElementById('inpManualTh1');
+      const s2 = document.getElementById('inpManualTh2');
+      if (s1 && s2) {
+        s1.value = (th1 * R2D).toFixed(0);
+        s2.value = (th2 * R2D).toFixed(0);
+        document.getElementById('lblManualTh1').textContent = `${(th1 * R2D).toFixed(1)}°`;
+        document.getElementById('lblManualTh2').textContent = `${(th2 * R2D).toFixed(1)}°`;
+      }
+    }
+
+    /***************************************************************************
+     * INTERACTIVE CANVAS DRAGGING (TEST IK & JACOBIAN VELOCITY TRACKING)
+     ***************************************************************************/
+    let isDraggingCanvas = false;
+
+    function handleCanvasPointer(clientX, clientY) {
+      const rect = simCanvas.getBoundingClientRect();
+      const sx = (clientX - rect.left) * (simCanvas.width / rect.width);
+      const sy = (clientY - rect.top) * (simCanvas.height / rect.height);
+      const tr = getCanvasTransform();
+      const wpt = screenToWorld(sx, sy, tr);
+
+      if (walking) {
+        walking = false;
+        logSerial('gait OFF (interactive target drag)', 'info');
+        updateTopBarUI();
+      }
+      manualTargetActive = true;
+      manualTarget = { x: wpt.x, z: wpt.z };
+    }
+
+    simCanvas.addEventListener('pointerdown', (e) => {
+      isDraggingCanvas = true;
+      simCanvas.setPointerCapture(e.pointerId);
+      handleCanvasPointer(e.clientX, e.clientY);
+    });
+
+    simCanvas.addEventListener('pointermove', (e) => {
+      if (!isDraggingCanvas) return;
+      handleCanvasPointer(e.clientX, e.clientY);
+    });
+
+    simCanvas.addEventListener('pointerup', () => {
+      isDraggingCanvas = false;
+    });
+
+    /***************************************************************************
+     * EVENT LISTENERS, KEYBOARD SHORTCUTS & CONFIG BINDINGS
+     ***************************************************************************/
+    document.getElementById('btnToggleGait').addEventListener('click', () => handleSerialChar('g'));
+    document.getElementById('btnToggleMode').addEventListener('click', () => handleSerialChar('m'));
+    document.getElementById('btnFaster').addEventListener('click', () => handleSerialChar('+'));
+    document.getElementById('btnSlower').addEventListener('click', () => handleSerialChar('-'));
+    document.getElementById('btnGoStand').addEventListener('click', () => {
+      walking = false;
+      goToStand();
+      logSerial('hold stand pose (X0, Z_GROUND)', 'info');
+      updateTopBarUI();
+    });
+
+    // Toggle ELBOW (+1 <-> -1) and automatically adjust T2 limits per C++ comment
+    document.getElementById('btnToggleElbow').addEventListener('click', () => {
+      cfg.ELBOW = cfg.ELBOW === 1 ? -1 : 1;
+      if (cfg.ELBOW === 1) {
+        cfg.T2_MIN = 10.0;
+        cfg.T2_MAX = 150.0;
+      } else {
+        cfg.T2_MIN = -150.0;
+        cfg.T2_MAX = -10.0;
+      }
+      document.getElementById('inpT2Min').value = cfg.T2_MIN;
+      document.getElementById('inpT2Max').value = cfg.T2_MAX;
+      document.getElementById('lblT2Min').textContent = `${cfg.T2_MIN}°`;
+      document.getElementById('lblT2Max').textContent = `${cfg.T2_MAX}°`;
+
+      rebuildWorkspacePolygon();
+      const res = ik(pDes.x, pDes.z);
+      th1 = res.t1;
+      th2 = res.t2;
+      applyJointLimits();
+      pAct = fk(th1, th2);
+      logSerial(`ELBOW set to ${cfg.ELBOW > 0 ? '+1 (knee backward)' : '-1 (knee forward)'}, T2 limits [${cfg.T2_MIN}, ${cfg.T2_MAX}] deg`, 'cmd');
+      updateTopBarUI();
+    });
+
+    // Reset all defaults
+    document.getElementById('btnResetDefaults').addEventListener('click', () => {
+      cfg = { ...defaultConfig };
+      walking = false;
+      velocityMode = false;
+      phase = 0.0;
+      syncAllConfigInputs();
+      rebuildWorkspacePolygon();
+      goToStand();
+      updateTopBarUI();
+      logSerial('Reset all parameters to C++ defaults.', 'cmd');
+    });
+
+    // Keyboard shortcuts ('g', 'm', '+', '-')
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.key === 'g' || e.key === 'G') handleSerialChar('g');
+      else if (e.key === 'm' || e.key === 'M') handleSerialChar('m');
+      else if (e.key === '+' || e.key === '=') handleSerialChar('+');
+      else if (e.key === '-' || e.key === '_') handleSerialChar('-');
+    });
+
+    // Serial monitor buttons & form
+    document.querySelectorAll('.serial-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ch = btn.getAttribute('data-serial');
+        logSerial(`> ${ch}`, 'cmd');
+        handleSerialChar(ch);
+      });
+    });
+
+    document.getElementById('btnClearSerial').addEventListener('click', () => {
+      serialLogEl.innerHTML = '';
+    });
+
+    document.getElementById('serialForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('serialInput');
+      const val = inp.value.trim();
+      if (!val) return;
+      logSerial(`> ${val}`, 'cmd');
+      for (const ch of val) {
+        handleSerialChar(ch);
+      }
+      inp.value = '';
+    });
+
+    // Phase scrubber slider
+    document.getElementById('sliderPhase').addEventListener('input', (e) => {
+      phase = parseFloat(e.target.value);
+      if (walking) {
+        walking = false;
+        updateTopBarUI();
+      }
+      manualTargetActive = false;
+      const traj = trajectory(phase);
+      pDes = traj.p;
+      vDes = traj.v;
+      const res = ik(pDes.x, pDes.z);
+      isOutOfReach = !res.ok;
+      th1 = res.t1;
+      th2 = res.t2;
+      applyJointLimits();
+      pAct = fk(th1, th2);
+      syncManualAngleSliders();
+    });
+
+    // Plot Tabs
+    document.querySelectorAll('.plot-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activePlotTab = btn.getAttribute('data-plot');
+        document.querySelectorAll('.plot-tab-btn').forEach(b => {
+          b.className = 'plot-tab-btn px-2 py-0.5 rounded text-slate-400 hover:text-slate-200';
+        });
+        btn.className = 'plot-tab-btn px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-medium';
+
+        const leg = document.getElementById('plotLegend');
+        if (activePlotTab === 'xz') {
+          leg.innerHTML = '<span class="text-amber-400">-- pDes.x/z</span><span class="text-sky-400">&mdash; pAct.x</span><span class="text-emerald-400">&mdash; pAct.z</span>';
+        } else if (activePlotTab === 'angles') {
+          leg.innerHTML = '<span class="text-sky-400">&mdash; &theta;1 (deg)</span><span class="text-purple-400">&mdash; &theta;2 (deg)</span>';
+        } else {
+          leg.innerHTML = '<span class="text-rose-400">&mdash; |pDes - pAct| (mm)</span>';
+        }
+      });
+    });
+
+    // Configuration Tabs
+    document.querySelectorAll('.cfg-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.cfg-tab-content').forEach(el => el.classList.add('hidden'));
+        document.getElementById(target).classList.remove('hidden');
+
+        document.querySelectorAll('.cfg-tab-btn').forEach(b => {
+          b.className = 'cfg-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 border border-transparent shrink-0';
+        });
+        btn.className = 'cfg-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0';
+      });
+    });
+
+    // Bind sliders to cfg
+    function bindSlider(id, key, labelId, formatter, onChangeExtra) {
+      const el = document.getElementById(id);
+      const lbl = document.getElementById(labelId);
+      el.addEventListener('input', () => {
+        cfg[key] = parseFloat(el.value);
+        lbl.textContent = formatter(cfg[key]);
+        if (onChangeExtra) onChangeExtra();
+      });
+    }
+
+    bindSlider('inpGaitPeriod', 'gaitPeriod', 'lblGaitPeriod', v => `${v.toFixed(2)} s`, updateTopBarUI);
+    bindSlider('inpDuty', 'DUTY', 'lblDuty', v => `${v.toFixed(2)} (${(v * 100).toFixed(0)}%)`);
+    bindSlider('inpStride', 'STRIDE', 'lblStride', v => `${v.toFixed(3)} m (${(v * 100).toFixed(1)} cm)`);
+    bindSlider('inpStepH', 'STEP_H', 'lblStepH', v => `${v.toFixed(3)} m (${(v * 100).toFixed(1)} cm)`);
+    bindSlider('inpX0', 'X0', 'lblX0', v => `${v.toFixed(3)} m`, () => { if (!walking) goToStand(); });
+    bindSlider('inpZGround', 'Z_GROUND', 'lblZGround', v => `${v.toFixed(3)} m`, () => { if (!walking) goToStand(); });
+
+    bindSlider('inpL1', 'L1', 'lblL1', v => `${v.toFixed(3)} m`, () => { rebuildWorkspacePolygon(); if (!walking) goToStand(); });
+    bindSlider('inpL2', 'L2', 'lblL2', v => `${v.toFixed(3)} m`, () => { rebuildWorkspacePolygon(); if (!walking) goToStand(); });
+    bindSlider('inpT1Min', 'T1_MIN', 'lblT1Min', v => `${v}°`, () => { rebuildWorkspacePolygon(); applyJointLimits(); });
+    bindSlider('inpT1Max', 'T1_MAX', 'lblT1Max', v => `+${v}°`, () => { rebuildWorkspacePolygon(); applyJointLimits(); });
+    bindSlider('inpT2Min', 'T2_MIN', 'lblT2Min', v => `${v}°`, () => { rebuildWorkspacePolygon(); applyJointLimits(); });
+    bindSlider('inpT2Max', 'T2_MAX', 'lblT2Max', v => `${v}°`, () => { rebuildWorkspacePolygon(); applyJointLimits(); });
+
+    bindSlider('inpKpPos', 'KP_POS', 'lblKpPos', v => `${v.toFixed(1)} s⁻¹`);
+    bindSlider('inpLambda', 'LAMBDA', 'lblLambda', v => `${v.toFixed(3)}`);
+    bindSlider('inpServoSpeed', 'SERVO_MAX_SPEED_DPS', 'lblServoSpeed', v => `${v.toFixed(0)} °/s`);
+    bindSlider('inpHipOffset', 'HIP_OFFSET_DEG', 'lblHipOffset', v => `${v.toFixed(0)}°`);
+    bindSlider('inpKneeOffset', 'KNEE_OFFSET_DEG', 'lblKneeOffset', v => `${v.toFixed(0)}°`);
+
+    // Direct FK sliders
+    document.getElementById('inpManualTh1').addEventListener('input', (e) => {
+      walking = false;
+      manualTargetActive = false;
+      updateTopBarUI();
+      th1 = parseFloat(e.target.value) * D2R;
+      applyJointLimits();
+      pAct = fk(th1, th2);
+      pDes = { ...pAct };
+      document.getElementById('lblManualTh1').textContent = `${(th1 * R2D).toFixed(1)}°`;
+    });
+
+    document.getElementById('inpManualTh2').addEventListener('input', (e) => {
+      walking = false;
+      manualTargetActive = false;
+      updateTopBarUI();
+      th2 = parseFloat(e.target.value) * D2R;
+      applyJointLimits();
+      pAct = fk(th1, th2);
+      pDes = { ...pAct };
+      document.getElementById('lblManualTh2').textContent = `${(th2 * R2D).toFixed(1)}°`;
+    });
+
+    // Servo Sign Buttons
+    document.getElementById('btnHipSign').addEventListener('click', (e) => {
+      cfg.HIP_SIGN *= -1;
+      e.target.textContent = cfg.HIP_SIGN > 0 ? '+1.0' : '-1.0';
+    });
+    document.getElementById('btnKneeSign').addEventListener('click', (e) => {
+      cfg.KNEE_SIGN *= -1;
+      e.target.textContent = cfg.KNEE_SIGN > 0 ? '+1.0' : '-1.0';
+    });
+
+    function syncAllConfigInputs() {
+      document.getElementById('inpGaitPeriod').value = cfg.gaitPeriod;
+      document.getElementById('lblGaitPeriod').textContent = `${cfg.gaitPeriod.toFixed(2)} s`;
+      document.getElementById('inpDuty').value = cfg.DUTY;
+      document.getElementById('lblDuty').textContent = `${cfg.DUTY.toFixed(2)} (${(cfg.DUTY * 100).toFixed(0)}%)`;
+      document.getElementById('inpStride').value = cfg.STRIDE;
+      document.getElementById('lblStride').textContent = `${cfg.STRIDE.toFixed(3)} m (${(cfg.STRIDE * 100).toFixed(1)} cm)`;
+      document.getElementById('inpStepH').value = cfg.STEP_H;
+      document.getElementById('lblStepH').textContent = `${cfg.STEP_H.toFixed(3)} m (${(cfg.STEP_H * 100).toFixed(1)} cm)`;
+      document.getElementById('inpX0').value = cfg.X0;
+      document.getElementById('lblX0').textContent = `${cfg.X0.toFixed(3)} m`;
+      document.getElementById('inpZGround').value = cfg.Z_GROUND;
+      document.getElementById('lblZGround').textContent = `${cfg.Z_GROUND.toFixed(3)} m`;
+      document.getElementById('inpL1').value = cfg.L1;
+      document.getElementById('lblL1').textContent = `${cfg.L1.toFixed(3)} m`;
+      document.getElementById('inpL2').value = cfg.L2;
+      document.getElementById('lblL2').textContent = `${cfg.L2.toFixed(3)} m`;
+      document.getElementById('inpT1Min').value = cfg.T1_MIN;
+      document.getElementById('lblT1Min').textContent = `${cfg.T1_MIN}°`;
+      document.getElementById('inpT1Max').value = cfg.T1_MAX;
+      document.getElementById('lblT1Max').textContent = `+${cfg.T1_MAX}°`;
+      document.getElementById('inpT2Min').value = cfg.T2_MIN;
+      document.getElementById('lblT2Min').textContent = `${cfg.T2_MIN}°`;
+      document.getElementById('inpT2Max').value = cfg.T2_MAX;
+      document.getElementById('lblT2Max').textContent = `${cfg.T2_MAX}°`;
+      document.getElementById('inpKpPos').value = cfg.KP_POS;
+      document.getElementById('lblKpPos').textContent = `${cfg.KP_POS.toFixed(1)} s⁻¹`;
+      document.getElementById('inpLambda').value = cfg.LAMBDA;
+      document.getElementById('lblLambda').textContent = `${cfg.LAMBDA.toFixed(3)}`;
+      document.getElementById('inpServoSpeed').value = cfg.SERVO_MAX_SPEED_DPS;
+      document.getElementById('lblServoSpeed').textContent = `${cfg.SERVO_MAX_SPEED_DPS.toFixed(0)} °/s`;
+    }
+
+    /***************************************************************************
+     * RESPONSIVE CANVAS RESIZING & MAIN ANIMATION LOOP
+     ***************************************************************************/
+    function resizeCanvases() {
+      const simRect = simCanvas.parentElement.getBoundingClientRect();
+      simCanvas.width = simRect.width;
+      simCanvas.height = simRect.height;
+
+      const plotRect = plotCanvas.parentElement.getBoundingClientRect();
+      plotCanvas.width = plotRect.width;
+      plotCanvas.height = plotRect.height;
+    }
+
+    window.addEventListener('resize', resizeCanvases);
+
+    let lastFrameTime = performance.now();
+    let accumulator = 0.0;
+
+    function animate(now) {
+      const simRate = parseFloat(document.getElementById('selSimRate').value) || 1.0;
+      const elapsed = Math.min(0.1, (now - lastFrameTime) / 1000.0) * simRate;
+      lastFrameTime = now;
+      accumulator += elapsed;
+
+      // Fixed 50Hz physics/control loop (DT = 0.02s)
+      while (accumulator >= DT) {
+        stepControlLoop();
+        accumulator -= DT;
+      }
+
+      renderSimCanvas();
+      renderPlotCanvas();
+      updateHUDAndGauges();
+
+      requestAnimationFrame(animate);
+    }
+
+    window.onload = function () {
+      resizeCanvases();
+      rebuildWorkspacePolygon();
+      goToStand();
+      updateTopBarUI();
+      logSerial('Leg ready. g=walk toggle, m=mode toggle, +/- = speed', 'info');
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

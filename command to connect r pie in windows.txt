@@ -1,0 +1,4 @@
+command to connect r pie in windows power shell or terminal
+
+
+ssh rpi@drishti.local

@@ -1,0 +1,35 @@
+some visual simulations for the quedraperd
+
+
+Bézier curve simulation
+https://share.gemini.google/y58YconOrjKr
+
+
+gemini conservation
+https://share.gemini.google/xRRPa5qZ2fo8
+
+idea
+the quedrepued cant access the damage which is high up above so some kind of mechanism that can reach there like it can be able to climb straight wall or sme kind of mechanism that can go uptill a great height or fly etc... 
+
+
+
+
+2. Impedance Control (The Virtual Spring)If a robot's leg strikes the ground unexpectedly (like stepping on a rock), a stiff position-control loop would spike the motor current to force the leg to the target position, potentially snapping the gearbox. To prevent this, joint controllers use Impedance Control.Instead of rigidly tracking an angle, the controller mathematically simulates a physical spring and damper attached to the joint. The final torque commanded to the motor ($\boldsymbol{\tau}_{cmd}$) is calculated locally at the joint using this equation:$$\boldsymbol{\tau}_{cmd} = \boldsymbol{\tau}_{ff} + K_p(\mathbf{q}_{des} - \mathbf{q}) + K_d(\dot{\mathbf{q}}_{des} - \dot{\mathbf{q}})$$$\boldsymbol{\tau}_{ff}$: The feed-forward torque calculated by the WBC (what the MPC asked for).$K_p$: The virtual stiffness (spring constant).$K_d$: The virtual damping.$\mathbf{q}$ and $\dot{\mathbf{q}}$: The actual position and velocity from the joint encoder.By lowering $K_p$, the leg becomes compliant and soft, naturally absorbing shocks without requiring the central computer to react.
+
+
+what is this function-damped_pseudo_inverse
+
+idea for creating a low cost high torque bldc -accutuator arrangement
+
+see take a bldc motor and attach gears in front of it now we have a high torque motor 
+and design a custom library for the same 
+use encoders at the final output and now we have its readings so we can see how the axcel moves and it will work as our potentiometer of servo motor 
+we will supply pwm as far as the required angle is not matched using the data of accutuators 
+
+
+new update
+just bypass the potentiometer of servo motor and put an external gearbox 1:9 and put an encoder at the final axcel cand control the motor of servo with pwm
+
+https://www.veichi.com/product/ft1-frameless-motor.html?gad_source=1&gad_campaignid=24370701765&gbraid=0AAAAAp35ZWjuMLh3cUk-j27FbpGBBfLkP&gclid=CjwKCAiAkrbXBhB2EiwA2y1E3nGrM0WMItBp-bmIu0NHAYQ1umQIhnAe0cAfJLRCE7MCTSBt1KaHjhoC6oYQAvD_BwE
+
+

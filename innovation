@@ -1,0 +1,743 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="Harman_urdf_4">
+  <link
+    name="base_link">
+    <inertial>
+      <origin
+        xyz="0.008369 -4.8241E-05 0.00048455"
+        rpy="0 0 0" />
+      <mass
+        value="3.7842" />
+      <inertia
+        ixx="0.016412"
+        ixy="-2.642E-06"
+        ixz="-1.0697E-07"
+        iyy="0.025683"
+        iyz="2.0336E-07"
+        izz="0.034586" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/base_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/base_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="FL_HAA_link">
+    <inertial>
+      <origin
+        xyz="-0.00042121 -0.0050001 0.031719"
+        rpy="0 0 0" />
+      <mass
+        value="0.17462" />
+      <inertia
+        ixx="9.223E-05"
+        ixy="2.7948E-06"
+        ixz="1.2414E-06"
+        iyy="8.4855E-05"
+        iyz="-3.8869E-06"
+        izz="0.0001328" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FL_HAA_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FL_HAA_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="FL_HAA_joint"
+    type="revolute">
+    <origin
+      xyz="0.22093 0.10693 0"
+      rpy="1.5708 0 1.5708" />
+    <parent
+      link="base_link" />
+    <child
+      link="FL_HAA_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="FL_HFE_link">
+    <inertial>
+      <origin
+        xyz="0.050821 -0.0038997 0.030155"
+        rpy="0 0 0" />
+      <mass
+        value="0.27261" />
+      <inertia
+        ixx="0.00010621"
+        ixy="-1.4631E-05"
+        ixz="2.0245E-07"
+        iyy="0.00096094"
+        iyz="-1.458E-09"
+        izz="0.0010318" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FL_HFE_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FL_HFE_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="FL_HFE_link"
+    type="revolute">
+    <origin
+      xyz="0.027999 -0.0001736 0.030225"
+      rpy="-1.5708 0.7854 -1.5708" />
+    <parent
+      link="FL_HAA_link" />
+    <child
+      link="FL_HFE_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="FL_KFE_link">
+    <inertial>
+      <origin
+        xyz="-0.010176 0.1868 0.0005818"
+        rpy="0 0 0" />
+      <mass
+        value="0.18273" />
+      <inertia
+        ixx="0.00075212"
+        ixy="6.637E-06"
+        ixz="6.2033E-09"
+        iyy="7.0134E-05"
+        iyz="-2.7072E-08"
+        izz="0.00073518" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FL_KFE_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FL_KFE_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="FL_KFE_joint"
+    type="revolute">
+    <origin
+      xyz="0.27863 0.002155 0.028844"
+      rpy="0 0 3.1008" />
+    <parent
+      link="FL_HFE_link" />
+    <child
+      link="FL_KFE_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="FR_HAA_link">
+    <inertial>
+      <origin
+        xyz="-0.00040121 -0.0050001 -0.033012"
+        rpy="0 0 0" />
+      <mass
+        value="0.17462" />
+      <inertia
+        ixx="9.223E-05"
+        ixy="2.7947E-06"
+        ixz="-1.2413E-06"
+        iyy="8.4855E-05"
+        iyz="3.8868E-06"
+        izz="0.0001328" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FR_HAA_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FR_HAA_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="FR_HAA_link"
+    type="revolute">
+    <origin
+      xyz="0.21963 -0.10691 0"
+      rpy="1.5708 0 -1.5708" />
+    <parent
+      link="base_link" />
+    <child
+      link="FR_HAA_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="FR_HFE_link">
+    <inertial>
+      <origin
+        xyz="0.050821 0.0038996 0.030155"
+        rpy="0 0 0" />
+      <mass
+        value="0.27261" />
+      <inertia
+        ixx="0.00010621"
+        ixy="1.4631E-05"
+        ixz="2.0252E-07"
+        iyy="0.00096094"
+        iyz="1.5913E-09"
+        izz="0.0010318" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FR_HFE_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FR_HFE_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="FR_HFE_joint"
+    type="revolute">
+    <origin
+      xyz="0.028019 -0.0001736 -0.031518"
+      rpy="-1.5708 -0.7854 -1.5708" />
+    <parent
+      link="FR_HAA_link" />
+    <child
+      link="FR_HFE_link" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="FR_KFE_link">
+    <inertial>
+      <origin
+        xyz="0.1868 -0.010176 0.00058048"
+        rpy="0 0 0" />
+      <mass
+        value="0.18274" />
+      <inertia
+        ixx="7.0135E-05"
+        ixy="6.6342E-06"
+        ixz="-2.6121E-08"
+        iyy="0.00075212"
+        iyz="5.4111E-09"
+        izz="0.00073518" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FR_KFE_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/FR_KFE_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="FR_KFE_frame"
+    type="revolute">
+    <origin
+      xyz="0.27863 -0.002155 0.028844"
+      rpy="0 0 1.6116" />
+    <parent
+      link="FR_HFE_link" />
+    <child
+      link="FR_KFE_link" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="RL_HAA_link">
+    <inertial>
+      <origin
+        xyz="-0.00042121 -0.0050001 -0.029779"
+        rpy="0 0 0" />
+      <mass
+        value="0.17462" />
+      <inertia
+        ixx="9.2269E-05"
+        ixy="2.7948E-06"
+        ixz="1.1641E-06"
+        iyy="8.4894E-05"
+        iyz="-3.9625E-06"
+        izz="0.0001328" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RL_HAA_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RL_HAA_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="RL_HAA_joint"
+    type="revolute">
+    <origin
+      xyz="-0.22092 0.10693 0"
+      rpy="1.5708 0 1.5708" />
+    <parent
+      link="base_link" />
+    <child
+      link="RL_HAA_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="RL_HFE_link">
+    <inertial>
+      <origin
+        xyz="0.05082 -0.0039004 0.030155"
+        rpy="0 0 0" />
+      <mass
+        value="0.27261" />
+      <inertia
+        ixx="0.00010621"
+        ixy="-1.4631E-05"
+        ixz="2.0241E-07"
+        iyy="0.00096094"
+        iyz="-1.4306E-09"
+        izz="0.0010318" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RL_HFE_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RL_HFE_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="RL_HFE_joint"
+    type="revolute">
+    <origin
+      xyz="0.027999 -0.0001736 -0.031225"
+      rpy="-1.5708 0.7854 -1.5708" />
+    <parent
+      link="RL_HAA_link" />
+    <child
+      link="RL_HFE_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="RL_KFE_link">
+    <inertial>
+      <origin
+        xyz="-0.0025766 0.18669 0.0005818"
+        rpy="0 0 0" />
+      <mass
+        value="0.18273" />
+      <inertia
+        ixx="0.00075153"
+        ixy="-2.1169E-05"
+        ixz="5.0948E-09"
+        iyy="7.0723E-05"
+        iyz="-2.7304E-08"
+        izz="0.00073518" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RL_KFE_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RL_KFE_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="RL_KFE_axis"
+    type="revolute">
+    <origin
+      xyz="0.27863 0.002155 0.028844"
+      rpy="0 0 3.1416" />
+    <parent
+      link="RL_HFE_link" />
+    <child
+      link="RL_KFE_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="RR_HAA_link">
+    <inertial>
+      <origin
+        xyz="-0.00042121 -0.0050001 0.029779"
+        rpy="0 0 0" />
+      <mass
+        value="0.17462" />
+      <inertia
+        ixx="9.2269E-05"
+        ixy="2.7947E-06"
+        ixz="-1.164E-06"
+        iyy="8.4894E-05"
+        iyz="3.9625E-06"
+        izz="0.0001328" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RR_HAA_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RR_HAA_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="RR_HAA_joint"
+    type="revolute">
+    <origin
+      xyz="-0.22093 -0.10693 0"
+      rpy="1.5708 0 -1.5708" />
+    <parent
+      link="base_link" />
+    <child
+      link="RR_HAA_link" />
+    <axis
+      xyz="0 0 1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="RR_HFE_link">
+    <inertial>
+      <origin
+        xyz="0.051109 0.0041007 0.030167"
+        rpy="0 0 0" />
+      <mass
+        value="0.27111" />
+      <inertia
+        ixx="0.00010617"
+        ixy="1.4631E-05"
+        ixz="2.0248E-07"
+        iyy="0.00096086"
+        iyz="1.5699E-09"
+        izz="0.0010318" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RR_HFE_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RR_HFE_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="RR_HFE_joint"
+    type="revolute">
+    <origin
+      xyz="0.027999 -0.0001736 0.031225"
+      rpy="-1.5708 -0.7854 -1.5708" />
+    <parent
+      link="RR_HAA_link" />
+    <child
+      link="RR_HFE_link" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+  <link
+    name="RR_KFE_link">
+    <inertial>
+      <origin
+        xyz="0.1867 -0.0025761 0.00058048"
+        rpy="0 0 0" />
+      <mass
+        value="0.18274" />
+      <inertia
+        ixx="7.0727E-05"
+        ixy="-2.118E-05"
+        ixz="-2.6319E-08"
+        iyy="0.00075153"
+        iyz="4.3404E-09"
+        izz="0.00073518" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RR_KFE_link.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.79216 0.81961 0.93333 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://Harman_urdf_4/meshes/RR_KFE_link.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="RR_KFE_joint"
+    type="revolute">
+    <origin
+      xyz="0.27863 -0.002155 0.028844"
+      rpy="0 0 1.5708" />
+    <parent
+      link="RR_HFE_link" />
+    <child
+      link="RR_KFE_link" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-2"
+      upper="2"
+      effort="6"
+      velocity="2" />
+  </joint>
+</robot>
